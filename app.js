@@ -1,6 +1,6 @@
 const $=id=>document.getElementById(id);
 let rows=[],cat=[],db,type='نبات',st='للبيع',sz='',un='',photo=null,editing=null,area=localStorage.getItem('area')||'';
-const areas=['المحل','المشتل اللي قدام','المشتل اللي ورا'];if(!areas.includes(area))area='';
+const areas=['المحل والمشتل اللي قدام','المشتل اللي ورا'];if(!areas.includes(area))area=''; // two sources for now; to split shop / front nursery later, add a name to areas
 const open=()=>new Promise((res,rej)=>{const r=indexedDB.open('bonsai-stock',1);r.onupgradeneeded=()=>r.result.createObjectStore('rows',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=rej;});
 const tx=(m,f)=>new Promise((res,rej)=>{const t=db.transaction('rows',m),r=f(t.objectStore('rows'));t.oncomplete=()=>res(r.result);t.onerror=rej;});
 const num=v=>{v=String(v||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[،٫]/g,'.');return parseFloat(v)||0;};
@@ -28,7 +28,7 @@ function summary(){const T=totals();let h=`<table><tr><th></th><th>قطع</th><t
   const miss=rows.filter(r=>!r.cost||!r.price).length;if(miss)h+=`<p class="warn">${miss} سطر ناقصهم سعر شراء أو بيع. الرقم فوق أقل من الحقيقي لحد ما تكملهم من «القايمة».</p>`;
   $('sum').innerHTML=h;}
 function guide(){const g=$('guide');let m,ok=false;const nm=$('name').value.trim(),q=num($('qty').value);
-  if(!area)m='اختار المكان اللي هتجرده دلوقتي 👆 (المحل أو المشتل)';
+  if(!area)m='اختار المكان اللي هتجرده دلوقتي 👆 (المحل والمشتل اللي قدام، أو المشتل اللي ورا)';
   else if(!nm&&!photo)m='صوّر الصنف، أو اكتب اسمه 👇';
   else if(!nm)m='اكتب اسم الصنف';
   else if(!q)m='اكتب العدد اللي عندك';
