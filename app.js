@@ -4,18 +4,20 @@ const HOOK='https://n8n.3wda.cloud/webhook/bonsai-publish';
 const API='https://n8n.3wda.cloud/webhook/bonsai-stock';
 const APISAVE='https://n8n.3wda.cloud/webhook/bonsai-stock-save';
 const APIDEL='https://n8n.3wda.cloud/webhook/bonsai-stock-delete';
+const CODEK='bscode';let code=localStorage.getItem(CODEK)||'',badCode=false;
+const H=()=>code?{'x-bonsai-code':code}:{};
 let syncMsg='';let askPub=null;
 const slug=n=>String(n||'').replace(/[^A-Za-z0-9\u0600-\u06FF]+/g,'-').replace(/^-|-$/g,'').slice(0,60);
 const rid=v=>{v=String(v);return /^[0-9]/.test(v)?'r'+v:v;};
 function toSheet(r){return {id:rid(r.id),name:r.name,area:r.area||'',type:r.type||'',kind:r.type==='ورد صناعي'?'صناعي':((r.type==='ورد طبيعي'||r.type==='نبات')?'طبيعي':''),dir:r.dr==='in'?'نبات داخلي':(r.dr==='out'?'نبات خارجي':''),imp:r.imp==='imp'?'مستورد':(r.imp==='local'?'بلدي':''),qty:r.qty||0,cost:r.cost||0,price:r.price||0,photo:/^https?:/.test(String(r.photo||''))?r.photo:'',pub:!!r.pub,status:r.st||'للبيع',photo_base64:(String(r.pd||r.photo||'').indexOf('data:')===0?String(r.pd||r.photo):'')};}
 function fromSheet(x){const t=String(x.type||''),k=String(x.kind||'');const type=k==='صناعي'?'ورد صناعي':(/نبات/.test(t)?'نبات':(/ورد|بوكيه/.test(t)?'ورد طبيعي':'غيره'));return {id:rid(x.id),ts:Number(x.ts)||0,name:x.name||'',type,st:x.status||'للبيع',sz:'',un:'',qty:Number(x.qty)||0,cost:Number(x.cost)||0,price:Number(x.price)||0,area:x.area||'',dr:/داخلي/.test(String(x.dir||''))?'in':(/خارجي/.test(String(x.dir||''))?'out':''),imp:/مستورد/.test(String(x.imp||''))?'imp':(/بلدي/.test(String(x.imp||''))?'local':''),photo:/^https?:/.test(String(x.photo||''))?x.photo:null,pub:x.pub==='نعم'?1:0};}
 function tmo(ms){const c=new AbortController();const t=setTimeout(()=>c.abort(),ms);return {c:c,t:t};}
-async function saveSheet(r){const a=tmo(25000);try{const res=await fetch(APISAVE,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(toSheet(r)),signal:a.c.signal});if(!res.ok)return null;try{return await res.json();}catch(e){return {ok:true};}}catch(e){return null;}finally{clearTimeout(a.t);}}
-async function delSheet(id){const a=tmo(15000);try{const res=await fetch(APIDEL,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:rid(id)}),signal:a.c.signal});return res.ok;}catch(e){return false;}finally{clearTimeout(a.t);}}
-async function pull(){const a=tmo(8000);try{const res=await fetch(API,{cache:'no-store',signal:a.c.signal});if(!res.ok)throw new Error('bad');return await res.json();}finally{clearTimeout(a.t);}}
+async function saveSheet(r){const a=tmo(25000);try{const res=await fetch(APISAVE,{method:'POST',headers:{'content-type':'application/json',...H()},body:JSON.stringify(toSheet(r)),signal:a.c.signal});if(res.status===403){badCode=true;return null;}if(!res.ok)return null;try{return await res.json();}catch(e){return {ok:true};}}catch(e){return null;}finally{clearTimeout(a.t);}}
+async function delSheet(id){const a=tmo(15000);try{const res=await fetch(APIDEL,{method:'POST',headers:{'content-type':'application/json',...H()},body:JSON.stringify({id:rid(id)}),signal:a.c.signal});if(res.status===403)badCode=true;return res.ok;}catch(e){return false;}finally{clearTimeout(a.t);}}
+async function pull(){const a=tmo(8000);try{const res=await fetch(API,{cache:'no-store',headers:H(),signal:a.c.signal});if(res.status===403||res.status===401){badCode=true;throw new Error('code');}if(!res.ok)throw new Error('bad');return await res.json();}finally{clearTimeout(a.t);}}
 async function sync(){
   let data;
-  try{data=await pull();}catch(e){syncMsg='مش قادر أوصل للسيرفر — الشغل على الموبايل ده بس لحد ما النت يرجع';return;}
+  try{data=await pull();}catch(e){if(badCode){badCode=false;needCode('');return;}syncMsg='مش قادر أوصل للسيرفر — الشغل على الموبايل ده بس لحد ما النت يرجع';return;}
   const have={};(data.rows||[]).forEach(x=>have[rid(x.id)]=1);
   let pushed=0;
   for(const r of rows){if(!have[rid(r.id)]&&r.qty>0&&r.area){if(await saveSheet(r))pushed++;}}
@@ -140,10 +142,13 @@ async function publish(r){
   const btn=document.querySelector('[data-pub="'+r.id+'"]');
   if(btn)btn.textContent='⏳';
   try{
-    const res=await fetch(HOOK,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+    const res=await fetch(HOOK,{method:'POST',headers:{'content-type':'application/json',...H()},body:JSON.stringify(body)});
     const t=await res.text();
+    if(res.status===403||res.status===401){if(btn)btn.textContent='⬆️';needCode('الكود مطلوب عشان تنشر');return;}
     if(!res.ok){if(btn)btn.textContent='⬆️';alert('الموقع رفض النشر ('+res.status+')\n'+t.slice(0,160));return;}
     r.pub=1;r.photo='https://bonsaiegy.vercel.app/img/'+slug(r.name)+'.jpg';await tx('readwrite',x=>x.put(r));await saveSheet(r);render();
     alert('اتنشر على الموقع ✔\n'+t.slice(0,120));
   }catch(err){if(btn)btn.textContent='⬆️';alert('مش عارف أوصل للسيرفر. اتأكد من النت وجرب تاني.');}
 }
+function needCode(msg){code='';localStorage.removeItem(CODEK);const g=$('gate');if(!g)return;g.style.display='flex';const e=$('gerr');if(e)e.textContent=msg||'';setTimeout(()=>{const i=$('gk');if(i)i.focus();},60);}
+if($('gok'))$('gok').onclick=async()=>{const v=($('gk').value||'').trim();if(!v)return;code=v;localStorage.setItem(CODEK,v);$('gerr').textContent='...';badCode=false;await sync();if(!code){$('gerr').textContent='الكود غلط، جرب تاني';return;}$('gate').style.display='none';$('gk').value='';render();};

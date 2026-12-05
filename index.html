@@ -39,6 +39,7 @@ nav button.on{color:#373644;font-weight:700;border-top:4px solid #373644;margin-
 table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:7px 4px;border-bottom:1px solid #eee;text-align:right}th{color:#666;font-size:12px}
 .step{display:flex;gap:10px;margin:8px 0;font-size:16px}.step i{flex:none;width:28px;height:28px;border-radius:50%;background:#373644;color:#fff;text-align:center;line-height:28px;font-style:normal}
 small.n{color:#666;font-size:12px}
+#gate{display:none;position:fixed;inset:0;background:rgba(20,20,26,.75);z-index:99;align-items:center;justify-content:center;padding:24px}#gate .gbox{background:#fff;border-radius:16px;padding:20px;max-width:340px;width:100%;color:#373644}#gate input{width:100%;padding:12px;border:2px solid #c9c5d6;border-radius:10px;font-size:18px;margin:8px 0;text-align:center;letter-spacing:3px}#gate button{width:100%;padding:12px;border:0;border-radius:10px;background:#373644;color:#fff;font-size:16px}#gate p{font-size:13px;margin:6px 0;color:#555}
 </style></head><body>
 <div id="brand">بونساي</div><div id="top"><div class="tot"><div>أصناف<b id="t0">0</b></div><div>قطع<b id="t1">0</b></div><div>بالتكلفة (ج)<b id="t2">0</b></div><div>بسعر البيع (ج)<b id="t3">0</b></div></div></div>
 <div id="ns" style="background:#e2deea;color:#444;font-size:12px;text-align:center;padding:0 6px"></div><div id="guide"></div>
@@ -86,4 +87,5 @@ small.n{color:#666;font-size:12px}
 <small class="n">نفس الصنف في مكانين؟ سجّله في كل مكان لوحده، والأرقام بتتجمع لوحدها. في المحل: النباتات والورد الطبيعي (اللي بيدبل) بيتحسبوا منفصلين في «الملخص».</small></div></div>
 
 <nav><button class="on" data-s="count">➕ جرد</button><button data-s="list">📋 القايمة</button><button data-s="sum">💰 الملخص</button><button data-s="help">❓ إزاي</button><button onclick="location.href='photo/'">🖼️ صور</button></nav>
+<div id="gate"><div class="gbox"><b>كود الدخول</b><p>اكتب الكود اللي جالك عشان تفتح المخزون. هيتحفظ على الموبايل ده ومش هيتطلب تاني.</p><input id="gk" inputmode="numeric" autocomplete="off" placeholder="الكود"><button id="gok">دخول</button><p id="gerr"></p></div></div>
 <script src="app.js"></script></body></html>
