@@ -1,0 +1,88 @@
+const $=id=>document.getElementById(id);
+let rows=[],cat=[],db,type='نبات',st='للبيع',sz='',un='',photo=null,editing=null,area=localStorage.getItem('area')||'';
+const areas=['المحل','المشتل اللي قدام','المشتل اللي ورا'];if(!areas.includes(area))area='';
+const open=()=>new Promise((res,rej)=>{const r=indexedDB.open('bonsai-stock',1);r.onupgradeneeded=()=>r.result.createObjectStore('rows',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=rej;});
+const tx=(m,f)=>new Promise((res,rej)=>{const t=db.transaction('rows',m),r=f(t.objectStore('rows'));t.oncomplete=()=>res(r.result);t.onerror=rej;});
+const num=v=>{v=String(v||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[،٫]/g,'.');return parseFloat(v)||0;};
+const fmt=n=>Math.round(n).toLocaleString('en-US');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const SALE=r=>(r.st||'للبيع')==='للبيع';
+function totals(list=rows){let q=0,c=0,p=0;list.filter(SALE).forEach(r=>{q+=r.qty;c+=r.qty*r.cost;p+=r.qty*r.price;});return{q,c,p,n:new Set(list.map(r=>r.name)).size};}
+function render(){const T=totals();$('t0').textContent=T.n;$('t1').textContent=fmt(T.q);$('t2').textContent=fmt(T.c);$('t3').textContent=fmt(T.p);const NS=rows.filter(r=>!SALE(r)).reduce((a,r)=>a+r.qty,0);$('ns').textContent=NS?`+ ${fmt(NS)} قطعة مش للبيع لسه (أمهات / بتكبر) مش داخلة في الأرقام`:'';
+  const names=[...new Set([...cat.map(c=>c.n),...rows.map(r=>r.name)])];$('names').innerHTML=names.map(n=>`<option value="${esc(n)}">`).join('');
+  $('areas').innerHTML=areas.map(a=>{const t=totals(rows.filter(r=>r.area===a));return `<button data-a="${esc(a)}" class="${a===area?'on':''}">${esc(a)}<small style="display:block;font-size:12px;font-weight:400">${t.q} قطعة · ${fmt(t.c)} ج</small></button>`}).join('');
+  $('areas').style.display=area&&!window.__chg?'none':'flex';$('areaBar').style.display=area&&!window.__chg?'flex':'none';if(area){$('areaName').textContent=area;const A=totals(rows.filter(r=>r.area===area));$('areaNote').textContent=`(${area}: ${A.q} قطعة، تكلفة ${fmt(A.c)})`;}else $('areaNote').textContent='';
+  const f=$('q').value.trim();const L=rows.filter(r=>!f||r.name.includes(f)||(r.area||'').includes(f)).slice().reverse().slice(0,200);
+  $('list').innerHTML=L.map(r=>`<div class="row" data-e="${r.id}"><div class="im" style="${r.photo?`background-image:url(${r.photo})`:''}"></div><div class="m"><b>${esc(r.name)}</b><small>${esc(r.type)}${SALE(r)?'':' · <span class=warn>'+esc(r.st)+'</span>'}${r.un?' · '+esc(r.un):''}${r.sz?' · '+esc(r.sz):''} · ${esc(r.area||'-')} · ${r.qty} × ${r.cost||'؟'} ← ${r.price||'؟'}${(!r.cost||!r.price)?' <span class=warn>(ناقص سعر)</span>':''}</small></div><div class="v">${fmt(r.qty*r.cost)}<br>${fmt(r.qty*r.price)}<br>🗑</div></div>`).join('')||'<small class="n">لسه مفيش حاجة اتجردت.</small>';
+  summary();guide();}
+function summary(){const T=totals();let h=`<table><tr><th></th><th>قطع</th><th>تكلفة</th><th>بيع</th></tr><tr><td><b>الإجمالي</b></td><td>${fmt(T.q)}</td><td>${fmt(T.c)}</td><td>${fmt(T.p)}</td></tr></table>
+  <p style="font-size:16px">لو اتباع كله بسعر البيع هتكسب <b>${fmt(T.p-T.c)} ج</b> ${T.c?`(هامش ${Math.round((T.p-T.c)/Math.max(T.p,1)*100)}٪)`:''}</p>`;
+  for(const [k,key] of [['حسب المكان','area'],['حسب النوع','type']]){const g={};if(key==='area')areas.forEach(a=>g[a]=[]);rows.forEach(r=>(g[r[key]||'-']=g[r[key]||'-']||[]).push(r));
+    h+=`<h3>${k}</h3><table>`+Object.entries(g).map(([n,l])=>{const t=totals(l);return `<tr><td>${esc(n)}</td><td>${fmt(t.q)}</td><td>${fmt(t.c)}</td><td>${fmt(t.p)}</td></tr>`}).join('')+'</table>';}
+  const UG={};rows.forEach(r=>{if(r.un&&SALE(r))UG[r.un]=(UG[r.un]||0)+r.qty;});if(Object.keys(UG).length)h+='<h3>حسب طريقة العرض</h3><table>'+Object.entries(UG).map(([k,v])=>`<tr><td>${esc(k)}</td><td>${fmt(v)}</td></tr>`).join('')+'</table>';
+  const NSL=rows.filter(r=>!SALE(r));if(NSL.length){const g={};NSL.forEach(r=>g[r.st]=(g[r.st]||0)+r.qty);h+='<h3>مش للبيع (مش داخل في القيمة)</h3><table>'+Object.entries(g).map(([k,v])=>`<tr><td>${esc(k)}</td><td>${fmt(v)} قطعة</td></tr>`).join('')+'</table>';}
+  h+='<h3>كل مكان: نباتات / ورد</h3><table><tr><th></th><th>قطع</th><th>تكلفة</th><th>بيع</th></tr>';
+  areas.forEach(a=>{const L=rows.filter(r=>r.area===a);if(!L.length)return;const pl=L.filter(r=>r.type!=='ورد طبيعي'&&r.type!=='ورد صناعي'),fl=L.filter(r=>r.type==='ورد طبيعي');
+    const row=(n,l)=>{const t=totals(l);return `<tr><td>${esc(n)}</td><td>${fmt(t.q)}</td><td>${fmt(t.c)}</td><td>${fmt(t.p)}</td></tr>`};
+    h+=row(a+' (كله)',L)+row('— نباتات وغيرها',pl)+row('— ورد طبيعي (بيدبل)',fl);});h+='</table>';
+  const miss=rows.filter(r=>!r.cost||!r.price).length;if(miss)h+=`<p class="warn">${miss} سطر ناقصهم سعر شراء أو بيع. الرقم فوق أقل من الحقيقي لحد ما تكملهم من «القايمة».</p>`;
+  $('sum').innerHTML=h;}
+function guide(){const g=$('guide');let m,ok=false;const nm=$('name').value.trim(),q=num($('qty').value);
+  if(!area)m='اختار المكان اللي هتجرده دلوقتي 👆 (المحل أو المشتل)';
+  else if(!nm&&!photo)m='صوّر الصنف، أو اكتب اسمه 👇';
+  else if(!nm)m='اكتب اسم الصنف';
+  else if(!q)m='اكتب العدد اللي عندك';
+  else if(!num($('cost').value))m='اكتب سعر الشراء (التكلفة)';
+  else if(!num($('price').value))m='اكتب سعر البيع';
+  else{m='تمام. اضغط «حفظ» ✔';ok=true;}
+  g.textContent=editing?'بتعدّل سطر: '+m:m;g.className=ok?'ok':'';$('save').disabled=!(nm&&q&&area);
+  const c=num($('cost').value),p=num($('price').value);$('line').textContent=q&&(c||p)?`السطر ده: تكلفة ${fmt(q*c)} ← بيع ${fmt(q*p)} ج`:'';}
+function setSt(v){st=v;document.querySelectorAll('#sts button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));}
+function setUn(v){un=v;document.querySelectorAll('#uns button').forEach(b=>b.classList.toggle('on',b.dataset.v===v&&v));}
+$('uns').onclick=e=>{if(e.target.dataset.v)setUn(un===e.target.dataset.v?'':e.target.dataset.v);};
+function setSz(v){sz=v;document.querySelectorAll('#szs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v&&v));}
+$('sts').onclick=e=>{if(e.target.dataset.v){setSt(e.target.dataset.v);render();}};
+$('szs').onclick=e=>{if(e.target.dataset.v){setSz(sz===e.target.dataset.v?'':e.target.dataset.v);}};
+function setType(t){type=t;document.querySelectorAll('#types button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));}
+$('types').onclick=e=>{if(e.target.dataset.t){setType(e.target.dataset.t);guide();}};
+$('areaChg').onclick=()=>{window.__chg=true;render();};
+$('areas').onclick=e=>{if(e.target.closest('[data-a]')){window.__chg=false;area=e.target.closest('[data-a]').dataset.a;e.target.dataset.a;localStorage.setItem('area',area);render();}};
+function lastOf(n){for(let i=rows.length-1;i>=0;i--)if(rows[i].name===n)return rows[i];}
+$('name').oninput=()=>{const n=$('name').value.trim(),l=lastOf(n),c=cat.find(x=>x.n===n);
+  if(l){if(!$('cost').value)$('cost').value=l.cost||'';if(!$('price').value)$('price').value=l.price||'';setType(l.type);
+    $('hint').textContent='اتجرد قبل كده: '+rows.filter(r=>r.name===n).reduce((a,r)=>a+r.qty,0)+' قطعة. السعر اتملى من آخر مرة.';}
+  else if(c){if(!$('price').value)$('price').value=c.p||'';const ty=/طبيعي/.test(c.n)?'ورد طبيعي':/صناعي|satin|lace/i.test(c.n)?'ورد صناعي':c.t==='نبات'?'نبات':null;if(ty)setType(ty);
+    $('hint').textContent='موجود في المتجر بسعر '+c.p+' ج. سعر البيع اتملى.'+(ty?'':' اختار نوع الورد: طبيعي ولا صناعي.');}
+  else $('hint').textContent='';guide();};
+['qty','cost','price'].forEach(i=>{$(i).addEventListener('input',guide);$(i).addEventListener('focus',e=>setTimeout(()=>e.target.select(),0));});
+$('name').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('qty').focus();}});
+$('qty').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('cost').focus();}});
+$('cost').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('price').focus();}});
+$('price').addEventListener('keydown',e=>{if(e.key==='Enter'&&!$('save').disabled)$('save').click();});
+document.querySelector('.q').onclick=e=>{const k=e.target.dataset.q;if(k){$('qty').value=num($('qty').value)+Number(k);guide();}};
+$('ph').onchange=async e=>{const f=e.target.files[0];if(!f)return;const i=new Image();i.src=URL.createObjectURL(f);await i.decode();
+  const k=document.createElement('canvas'),s=Math.min(1,640/Math.max(i.width,i.height));k.width=i.width*s;k.height=i.height*s;k.getContext('2d').drawImage(i,0,0,k.width,k.height);
+  photo=k.toDataURL('image/jpeg',.7);$('thumb').style.backgroundImage=`url(${photo})`;$('thumb').textContent='';e.target.value='';guide();$('name').focus();};
+function clearForm(){['name','qty','cost','price'].forEach(i=>$(i).value='');setSt('للبيع');setSz('');setUn('');photo=null;editing=null;$('thumb').style.backgroundImage='';$('thumb').textContent='بدون صورة';$('hint').textContent='';}
+$('save').onclick=async()=>{const name=$('name').value.trim(),qty=num($('qty').value);if(!name||!qty||!area)return;
+  const old=editing&&rows.find(r=>r.id===editing);
+  const r={id:old?old.id:Date.now()+Math.random(),ts:old?old.ts:Date.now(),name,type,st,sz,un,qty,cost:num($('cost').value),price:num($('price').value),area,photo:photo||(old&&old.photo)||null};
+  await tx('readwrite',s=>s.put(r));if(old)rows[rows.indexOf(old)]=r;else rows.push(r);
+  clearForm();render();if($('auto').checked&&!old)$('ph').click();else $('name').focus();};
+document.querySelector('#list').onclick=e=>{const el=e.target.closest('[data-e]');if(!el)return;const r=rows.find(x=>String(x.id)===el.dataset.e);if(!r)return;
+  if(e.target.closest('.v')&&confirm('تمسح السطر ده؟')){tx('readwrite',s=>s.delete(r.id)).then(()=>{rows=rows.filter(x=>x!==r);render();});return;}
+  editing=r.id;area=r.area||area;$('name').value=r.name;$('qty').value=r.qty;$('cost').value=r.cost;$('price').value=r.price;setType(r.type);setSt(r.st||'للبيع');setSz(r.sz||'');setUn(r.un||'');photo=r.photo;
+  $('thumb').style.backgroundImage=r.photo?`url(${r.photo})`:'';tab('count');render();window.scrollTo(0,0);};
+$('q').oninput=render;
+function tab(s){document.querySelectorAll('.sec').forEach(x=>x.classList.toggle('on',x.id==='s-'+s));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.s===s));window.scrollTo(0,0);}
+document.querySelector('nav').onclick=e=>{if(e.target.dataset.s)tab(e.target.dataset.s);};
+function dl(n,t,m){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:m}));a.download=n;a.click();}
+const day=()=>new Date().toISOString().slice(0,10);
+$('csv').onclick=()=>dl('bonsai-stock-'+day()+'.csv','\ufeff'+'الصنف,النوع,المكان,العدد,التكلفة,سعر البيع,إجمالي التكلفة,إجمالي البيع\n'+rows.map(r=>[r.name,r.type,r.area,r.qty,r.cost,r.price,r.qty*r.cost,r.qty*r.price].map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')).join('\n'),'text/csv');
+$('bak').onclick=()=>dl('bonsai-backup-'+day()+'.json',JSON.stringify(rows),'application/json');
+$('rest').onchange=async e=>{const a=JSON.parse(await e.target.files[0].text());for(const r of a)await tx('readwrite',s=>s.put(r));rows=await tx('readonly',s=>s.getAll());rows.sort((a,b)=>a.ts-b.ts);render();};
+(async()=>{db=await open();rows=await tx('readonly',s=>s.getAll());rows.sort((a,b)=>a.ts-b.ts);
+  try{cat=await (await fetch('catalog.json')).json();}catch(e){}
+  if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
+  if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+  setType('نبات');setSt('للبيع');render();window.__ready=true;})();

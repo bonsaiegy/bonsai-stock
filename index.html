@@ -1,0 +1,87 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#2e6b34"><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png">
+<title>جرد بونساي</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{font-family:system-ui,"Segoe UI",Tahoma,sans-serif;margin:0;background:#f3f6f1;color:#1d3a1d;padding-bottom:84px}
+#top{position:sticky;top:0;z-index:9;background:#2e6b34;color:#fff;padding:8px 8px 6px}
+.tot{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;text-align:center;font-size:11px}
+.tot b{display:block;font-size:16px;margin-top:1px}
+#guide{background:#fff4c8;color:#5a4200;padding:10px 12px;font-size:17px;font-weight:700;text-align:center;border-bottom:2px solid #e8c95a}
+#guide.ok{background:#d8f2d8;color:#1d5a1d;border-color:#7cc47c}
+.card{background:#fff;margin:10px;padding:12px;border-radius:14px;box-shadow:0 1px 4px #0002}
+h3{margin:0 0 8px;font-size:16px}
+input{width:100%;font-size:21px;padding:12px;border:2px solid #cfd9cb;border-radius:10px;margin:3px 0;font-family:inherit;background:#fff;color:inherit}
+input:focus{border-color:#2e6b34;outline:0}
+label.l{font-size:12px;color:#666;display:block;margin-top:4px}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}#areas button{flex:1 1 100%;font-size:18px;font-weight:700}
+.chips button,.btn{flex:1;min-width:0;padding:12px 6px;border-radius:12px;border:2px solid #2e6b34;background:#fff;color:#2e6b34;font-size:16px;font-family:inherit}
+.chips button.on{background:#2e6b34;color:#fff}
+.btn.fill,#save{background:#2e6b34;color:#fff}
+#save{position:sticky;bottom:66px;z-index:8;box-shadow:0 -6px 12px #fff;width:100%;padding:18px;font-size:22px;border:0;border-radius:14px;margin-top:8px;font-family:inherit;font-weight:700}
+#save:disabled{background:#9db89d}
+.cam{display:flex;gap:8px;align-items:center}
+#thumb{width:84px;height:84px;border-radius:12px;background:#e3e9df center/cover;flex:none;display:flex;align-items:center;justify-content:center;color:#889;font-size:12px}
+.camb{flex:1;display:block;text-align:center;background:#2e6b34;color:#fff;border-radius:12px;padding:22px 6px;font-size:20px}
+.q{display:flex;gap:6px}.q button{flex:1;padding:8px;border-radius:10px;border:1.5px solid #9db89d;background:#f7faf5;font-size:16px;font-family:inherit}
+.row{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid #eee}
+.row .im{width:48px;height:48px;border-radius:8px;background:#dde center/cover;flex:none}
+.row .m{flex:1;min-width:0}.row b{display:block;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row small{color:#666;font-size:12px}.row .v{text-align:left;font-size:12px;white-space:nowrap}
+.warn{color:#b35a00;font-weight:700}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:2px solid #cfd9cb;z-index:9;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;padding:14px 4px;font-size:16px;border:0;background:#fff;color:#556;font-family:inherit}
+nav button.on{color:#2e6b34;font-weight:700;border-top:4px solid #2e6b34;margin-top:-2px}
+.sec{display:none}.sec.on{display:block}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:7px 4px;border-bottom:1px solid #eee;text-align:right}th{color:#666;font-size:12px}
+.step{display:flex;gap:10px;margin:8px 0;font-size:16px}.step i{flex:none;width:28px;height:28px;border-radius:50%;background:#2e6b34;color:#fff;text-align:center;line-height:28px;font-style:normal}
+small.n{color:#666;font-size:12px}
+</style></head><body>
+<div id="top"><div class="tot"><div>أصناف<b id="t0">0</b></div><div>قطع<b id="t1">0</b></div><div>بالتكلفة (ج)<b id="t2">0</b></div><div>بسعر البيع (ج)<b id="t3">0</b></div></div></div>
+<div id="ns" style="background:#e8f0e4;color:#444;font-size:12px;text-align:center;padding:0 6px"></div><div id="guide"></div>
+
+<div class="sec on" id="s-count">
+<div class="card" id="areaCard"><h3>١) هتجرد أنهي مكان؟ <small class="n" id="areaNote"></small></h3>
+<div id="areaBar" style="display:none;align-items:center;gap:8px"><b id="areaName" style="flex:1;font-size:19px"></b><button class="btn" id="areaChg" style="flex:none;padding:8px 14px">غيّر المكان</button></div><div class="chips" id="areas"></div>
+</div>
+<div class="card"><h3>٢) الصنف</h3>
+<div class="cam"><div id="thumb">بدون صورة</div><label class="camb">📷 صوّر الصنف<input id="ph" type="file" accept="image/*" capture="environment" hidden></label></div>
+<input id="name" list="names" placeholder="اسم الصنف (ابدأ اكتب وهيقترح)" autocomplete="off" enterkeyhint="next"><datalist id="names"></datalist>
+<div class="chips" id="types" style="margin-top:4px"><button data-t="نبات">🌿 نبات</button><button data-t="ورد طبيعي">🌹 ورد طبيعي</button><button data-t="ورد صناعي">💐 ورد صناعي</button><button data-t="غيره">🏺 أصيص/غيره</button></div>
+<div id="hint" class="warn" style="min-height:18px;font-size:13px;margin-top:4px"></div>
+<label class="l">الحالة (الورد والنبات الجاهز للبيع بس هو اللي بيدخل في القيمة)</label><div class="chips" id="sts"><button data-v="للبيع" class="on">جاهز للبيع</button><button data-v="أمهات">أمهات (في الأرض)</button><button data-v="بيكبر">بيكبر، مش للبيع</button></div>
+<label class="l">طريقة العرض (اختياري)</label><div class="chips" id="uns"><button data-v="أصيص">أصيص</button><button data-v="معلّق">معلّق (سلة)</button><button data-v="كيس">كيس مشتل</button><button data-v="بوكيه">بوكيه</button></div>
+<label class="l">الحجم (اختياري)</label><div class="chips" id="szs"><button data-v="صغير">صغير</button><button data-v="وسط">وسط</button><button data-v="كبير">كبير</button></div>
+<div class="g3"><div><label class="l">العدد</label><input id="qty" inputmode="numeric" placeholder="0" enterkeyhint="next"></div>
+<div><label class="l">سعر الشراء (التكلفة)</label><input id="cost" inputmode="decimal" placeholder="0" enterkeyhint="next"></div>
+<div><label class="l">سعر البيع</label><input id="price" inputmode="decimal" placeholder="0" enterkeyhint="done"></div></div>
+<div class="q"><button data-q="1">+١</button><button data-q="5">+٥</button><button data-q="10">+١٠</button><button data-q="50">+٥٠</button></div>
+<div id="line" style="margin-top:8px;font-size:15px;text-align:center;color:#2e6b34;font-weight:700;min-height:22px"></div>
+<button id="save" disabled>✔ حفظ والصنف اللي بعده</button>
+<label style="display:block;margin-top:8px;font-size:14px"><input type="checkbox" id="auto" checked style="width:auto;margin:0 0 0 6px;transform:scale(1.4)"> افتح الكاميرا تلقائي بعد الحفظ</label>
+</div></div>
+
+<div class="sec" id="s-list"><div class="card"><input id="q" placeholder="🔍 دوّر باسم الصنف أو المكان"><div id="list"></div></div></div>
+
+<div class="sec" id="s-sum"><div class="card"><h3>الملخص</h3><div id="sum"></div></div>
+<div class="card"><h3>نسخة من الشغل</h3>
+<button class="btn" id="csv" style="width:100%;margin:4px 0">📤 ملف Excel (CSV)</button>
+<button class="btn" id="bak" style="width:100%;margin:4px 0">💾 نسخة احتياطية (خدها كل يوم)</button>
+<label class="btn" style="display:block;text-align:center;margin:4px 0">♻️ استرجاع نسخة<input id="rest" type="file" accept=".json" hidden></label>
+<small class="n">كل البيانات محفوظة على موبايلك بس، ومش بتترفع على النت. الشغل بيمشي من غير إنترنت.</small></div></div>
+
+<div class="sec" id="s-help"><div class="card"><h3>إزاي تجرد (خطوة بخطوة)</h3>
+<div class="step"><i>١</i><div>اختار المكان: المحل، أو المشتل اللي قدام، أو المشتل اللي ورا. جرّد مكان واحد للآخر قبل ما تنتقل. كل مكان بقيمته لوحده.</div></div>
+<div class="step"><i>٢</i><div>صوّر الصنف. الصورة اختيارية، تقدر تعديها لو مستعجل.</div></div>
+<div class="step"><i>٣</i><div>اكتب الاسم. لو الصنف موجود في المتجر هيقترحه ويملا سعر البيع لوحده.</div></div>
+<div class="step"><i>٤</i><div>في المشتل: سطر واحد لكل نوع ومعاه العدد (مش سطر لكل نبتة). لو النبات مزروع في الأرض اختار «أمهات»، ولو لسه بيكبر اختار «بيكبر»: مش هيتحسبوا في قيمة البيع لحد ما تغيّرهم لـ«جاهز للبيع».</div></div>
+<div class="step"><i>٤</i><div>اكتب العدد، وسعر الشراء، وسعر البيع.</div></div>
+<div class="step"><i>٥</i><div>اضغط حفظ. الكاميرا بتفتح تاني على الصنف اللي بعده.</div></div>
+<div class="step"><i>٦</i><div>تابع فوق: «بالتكلفة» هي فلوسك اللي واقفة في المشتل، و«بسعر البيع» هي اللي المفروض تدخل لما يتباع كله.</div></div>
+<div class="step"><i>٧</i><div>آخر اليوم: اضغط «الملخص» وخد نسخة احتياطية.</div></div>
+<small class="n">نفس الصنف في مكانين؟ سجّله في كل مكان لوحده، والأرقام بتتجمع لوحدها. في المحل: النباتات والورد الطبيعي (اللي بيدبل) بيتحسبوا منفصلين في «الملخص».</small></div></div>
+
+<nav><button class="on" data-s="count">➕ جرد</button><button data-s="list">📋 القايمة</button><button data-s="sum">💰 الملخص</button><button data-s="help">❓ إزاي</button><button onclick="location.href='photo/'">🖼️ صور</button></nav>
+<script src="app.js"></script></body></html>
