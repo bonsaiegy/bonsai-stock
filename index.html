@@ -51,9 +51,10 @@ small.n{color:#666;font-size:12px}
 <input id="name" list="names" placeholder="اسم الصنف (ابدأ اكتب وهيقترح)" autocomplete="off" enterkeyhint="next"><datalist id="names"></datalist>
 <div class="chips" id="types" style="margin-top:4px"><button data-t="نبات">🌿 نبات</button><button data-t="ورد طبيعي">🌹 ورد طبيعي</button><button data-t="ورد صناعي">💐 ورد صناعي</button><button data-t="غيره">🏺 أصيص/غيره</button></div>
 <div id="hint" class="warn" style="min-height:18px;font-size:13px;margin-top:4px"></div>
-<label class="l">الحالة (الورد والنبات الجاهز للبيع بس هو اللي بيدخل في القيمة)</label><div class="chips" id="sts"><button data-v="للبيع" class="on">جاهز للبيع</button><button data-v="أمهات">أمهات (في الأرض)</button><button data-v="بيكبر">بيكبر، مش للبيع</button></div>
+<details style="margin:6px 0"><summary style="font-size:15px;color:#2e6b34;padding:6px 0">تفاصيل أكتر (اختياري): الحالة، طريقة العرض، الحجم</summary><label class="l">الحالة (الورد والنبات الجاهز للبيع بس هو اللي بيدخل في القيمة)</label><div class="chips" id="sts"><button data-v="للبيع" class="on">جاهز للبيع</button><button data-v="أمهات">أمهات (في الأرض)</button><button data-v="بيكبر">بيكبر، مش للبيع</button></div>
 <label class="l">طريقة العرض (اختياري)</label><div class="chips" id="uns"><button data-v="أصيص">أصيص</button><button data-v="معلّق">معلّق (سلة)</button><button data-v="كيس">كيس مشتل</button><button data-v="بوكيه">بوكيه</button></div>
 <label class="l">الحجم (اختياري)</label><div class="chips" id="szs"><button data-v="صغير">صغير</button><button data-v="وسط">وسط</button><button data-v="كبير">كبير</button></div>
+</details>
 <div class="g3"><div><label class="l">العدد</label><input id="qty" inputmode="numeric" placeholder="0" enterkeyhint="next"></div>
 <div><label class="l">سعر الشراء (التكلفة)</label><input id="cost" inputmode="decimal" placeholder="0" enterkeyhint="next"></div>
 <div><label class="l">سعر البيع</label><input id="price" inputmode="decimal" placeholder="0" enterkeyhint="done"></div></div>
