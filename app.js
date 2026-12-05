@@ -9,9 +9,10 @@ const slug=n=>String(n||'').replace(/[^A-Za-z0-9\u0600-\u06FF]+/g,'-').replace(/
 const rid=v=>{v=String(v);return /^[0-9]/.test(v)?'r'+v:v;};
 function toSheet(r){return {id:rid(r.id),name:r.name,area:r.area||'',type:r.type||'',kind:r.type==='ورد صناعي'?'صناعي':((r.type==='ورد طبيعي'||r.type==='نبات')?'طبيعي':''),dir:r.dr==='in'?'نبات داخلي':(r.dr==='out'?'نبات خارجي':''),imp:r.imp==='imp'?'مستورد':(r.imp==='local'?'بلدي':''),qty:r.qty||0,cost:r.cost||0,price:r.price||0,photo:/^https?:/.test(String(r.photo||''))?r.photo:'',pub:!!r.pub,status:r.st||'للبيع'};}
 function fromSheet(x){const t=String(x.type||''),k=String(x.kind||'');const type=k==='صناعي'?'ورد صناعي':(/نبات/.test(t)?'نبات':(/ورد|بوكيه/.test(t)?'ورد طبيعي':'غيره'));return {id:rid(x.id),ts:Number(x.ts)||0,name:x.name||'',type,st:x.status||'للبيع',sz:'',un:'',qty:Number(x.qty)||0,cost:Number(x.cost)||0,price:Number(x.price)||0,area:x.area||'',dr:/داخلي/.test(String(x.dir||''))?'in':(/خارجي/.test(String(x.dir||''))?'out':''),imp:/مستورد/.test(String(x.imp||''))?'imp':(/بلدي/.test(String(x.imp||''))?'local':''),photo:/^https?:/.test(String(x.photo||''))?x.photo:null,pub:x.pub==='نعم'?1:0};}
-async function saveSheet(r){try{const res=await fetch(APISAVE,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(toSheet(r))});return res.ok;}catch(e){return false;}}
-async function delSheet(id){try{const res=await fetch(APIDEL,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:rid(id)})});return res.ok;}catch(e){return false;}}
-async function pull(){const res=await fetch(API,{cache:'no-store'});if(!res.ok)throw new Error('bad');return await res.json();}
+function tmo(ms){const c=new AbortController();const t=setTimeout(()=>c.abort(),ms);return {c:c,t:t};}
+async function saveSheet(r){const a=tmo(15000);try{const res=await fetch(APISAVE,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(toSheet(r)),signal:a.c.signal});return res.ok;}catch(e){return false;}finally{clearTimeout(a.t);}}
+async function delSheet(id){const a=tmo(15000);try{const res=await fetch(APIDEL,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:rid(id)}),signal:a.c.signal});return res.ok;}catch(e){return false;}finally{clearTimeout(a.t);}}
+async function pull(){const a=tmo(8000);try{const res=await fetch(API,{cache:'no-store',signal:a.c.signal});if(!res.ok)throw new Error('bad');return await res.json();}finally{clearTimeout(a.t);}}
 async function sync(){
   let data;
   try{data=await pull();}catch(e){syncMsg='مش قادر أوصل للسيرفر — الشغل على الموبايل ده بس لحد ما النت يرجع';return;}
@@ -95,7 +96,7 @@ $('qty').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$
 $('cost').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('price').focus();}});
 $('price').addEventListener('keydown',e=>{if(e.key==='Enter'&&!$('save').disabled)$('save').click();});
 document.querySelector('.q').onclick=e=>{const k=e.target.dataset.q;if(k){$('qty').value=num($('qty').value)+Number(k);guide();}};
-$('ph').onchange=async e=>{const f=e.target.files[0];if(!f)return;const i=new Image();i.src=URL.createObjectURL(f);await i.decode();
+$('pg').onchange=$('ph').onchange=async e=>{const f=e.target.files[0];if(!f)return;const i=new Image();i.src=URL.createObjectURL(f);await i.decode();
   const k=document.createElement('canvas'),s=Math.min(1,640/Math.max(i.width,i.height));k.width=i.width*s;k.height=i.height*s;k.getContext('2d').drawImage(i,0,0,k.width,k.height);
   photo=k.toDataURL('image/jpeg',.7);$('thumb').style.backgroundImage=`url(${photo})`;$('thumb').textContent='';e.target.value='';guide();$('name').focus();};
 function clearForm(){['name','qty','cost','price'].forEach(i=>$(i).value='');setSt('للبيع');setSz('');setUn('');setDr('');setImp('');photo=null;editing=null;$('thumb').style.backgroundImage='';$('thumb').textContent='بدون صورة';$('hint').textContent='';}
@@ -121,8 +122,8 @@ $('rest').onchange=async e=>{const a=JSON.parse(await e.target.files[0].text());
   try{cat=await (await fetch('catalog.json')).json();}catch(e){}
   if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
   if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
-  setType('نبات');setSt('للبيع');render();
-  await sync();render();window.__ready=true;})();
+  setType('نبات');setSt('للبيع');render();window.__ready=true;
+  await sync();render();})();
 
 async function publish(r){
   if(!r.price){alert('محتاج سعر البيع الأول');return;}
