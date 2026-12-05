@@ -7,10 +7,10 @@ const APIDEL='https://n8n.3wda.cloud/webhook/bonsai-stock-delete';
 let syncMsg='';
 const slug=n=>String(n||'').replace(/[^A-Za-z0-9\u0600-\u06FF]+/g,'-').replace(/^-|-$/g,'').slice(0,60);
 const rid=v=>{v=String(v);return /^[0-9]/.test(v)?'r'+v:v;};
-function toSheet(r){return {id:rid(r.id),name:r.name,area:r.area||'',type:r.type||'',kind:r.type==='ورد صناعي'?'صناعي':((r.type==='ورد طبيعي'||r.type==='نبات')?'طبيعي':''),dir:r.dr==='in'?'نبات داخلي':(r.dr==='out'?'نبات خارجي':''),imp:r.imp==='imp'?'مستورد':(r.imp==='local'?'بلدي':''),qty:r.qty||0,cost:r.cost||0,price:r.price||0,photo:/^https?:/.test(String(r.photo||''))?r.photo:'',pub:!!r.pub,status:r.st||'للبيع'};}
+function toSheet(r){return {id:rid(r.id),name:r.name,area:r.area||'',type:r.type||'',kind:r.type==='ورد صناعي'?'صناعي':((r.type==='ورد طبيعي'||r.type==='نبات')?'طبيعي':''),dir:r.dr==='in'?'نبات داخلي':(r.dr==='out'?'نبات خارجي':''),imp:r.imp==='imp'?'مستورد':(r.imp==='local'?'بلدي':''),qty:r.qty||0,cost:r.cost||0,price:r.price||0,photo:/^https?:/.test(String(r.photo||''))?r.photo:'',pub:!!r.pub,status:r.st||'للبيع',photo_base64:(String(r.pd||r.photo||'').indexOf('data:')===0?String(r.pd||r.photo):'')};}
 function fromSheet(x){const t=String(x.type||''),k=String(x.kind||'');const type=k==='صناعي'?'ورد صناعي':(/نبات/.test(t)?'نبات':(/ورد|بوكيه/.test(t)?'ورد طبيعي':'غيره'));return {id:rid(x.id),ts:Number(x.ts)||0,name:x.name||'',type,st:x.status||'للبيع',sz:'',un:'',qty:Number(x.qty)||0,cost:Number(x.cost)||0,price:Number(x.price)||0,area:x.area||'',dr:/داخلي/.test(String(x.dir||''))?'in':(/خارجي/.test(String(x.dir||''))?'out':''),imp:/مستورد/.test(String(x.imp||''))?'imp':(/بلدي/.test(String(x.imp||''))?'local':''),photo:/^https?:/.test(String(x.photo||''))?x.photo:null,pub:x.pub==='نعم'?1:0};}
 function tmo(ms){const c=new AbortController();const t=setTimeout(()=>c.abort(),ms);return {c:c,t:t};}
-async function saveSheet(r){const a=tmo(15000);try{const res=await fetch(APISAVE,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(toSheet(r)),signal:a.c.signal});return res.ok;}catch(e){return false;}finally{clearTimeout(a.t);}}
+async function saveSheet(r){const a=tmo(25000);try{const res=await fetch(APISAVE,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(toSheet(r)),signal:a.c.signal});if(!res.ok)return null;try{return await res.json();}catch(e){return {ok:true};}}catch(e){return null;}finally{clearTimeout(a.t);}}
 async function delSheet(id){const a=tmo(15000);try{const res=await fetch(APIDEL,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:rid(id)}),signal:a.c.signal});return res.ok;}catch(e){return false;}finally{clearTimeout(a.t);}}
 async function pull(){const a=tmo(8000);try{const res=await fetch(API,{cache:'no-store',signal:a.c.signal});if(!res.ok)throw new Error('bad');return await res.json();}finally{clearTimeout(a.t);}}
 async function sync(){
@@ -104,7 +104,7 @@ $('save').onclick=async()=>{const name=$('name').value.trim(),qty=num($('qty').v
   const old=editing&&rows.find(r=>r.id===editing);
   const r={id:old?old.id:Date.now()+Math.random(),ts:old?old.ts:Date.now(),name,type,st,sz,un,qty,cost:num($('cost').value),price:num($('price').value),area,dr,imp,photo:photo||(old&&old.photo)||null};
   await tx('readwrite',s=>s.put(r));if(old)rows[rows.indexOf(old)]=r;else rows.push(r);
-  clearForm();const ok=await saveSheet(r);syncMsg=ok?'':'⚠️ السطر اتحفظ على الموبايل ده بس، مش على الشيت';render();if($('auto').checked&&!old)$('ph').click();else $('name').focus();};
+  clearForm();const sr=await saveSheet(r);if(sr&&sr.photo&&/^https?:/.test(sr.photo)){r.pd=String(r.pd||r.photo);r.photo=sr.photo;await tx('readwrite',x=>x.put(r));}syncMsg=sr?'':'⚠️ السطر اتحفظ على الموبايل ده بس، مش على الشيت';render();if($('auto').checked&&!old)$('ph').click();else $('name').focus();};
 document.querySelector('#list').onclick=async e=>{const el=e.target.closest('[data-e]');if(!el)return;const r=rows.find(x=>String(x.id)===el.dataset.e);if(!r)return;
   if(e.target.closest('[data-pub]')){await publish(r);return;}
   if(e.target.closest('.v')&&confirm('تمسح السطر ده؟')){tx('readwrite',s=>s.delete(r.id)).then(()=>{rows=rows.filter(x=>x!==r);render();});delSheet(r.id);return;}
