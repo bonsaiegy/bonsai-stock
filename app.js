@@ -149,9 +149,11 @@ async function publish(r){
     if(res.status===403||res.status===401){if(btn)btn.textContent='⬆️';needCode('الكود مطلوب عشان تنشر');return;}
     if(!res.ok){if(btn)btn.textContent='⬆️';alert('الموقع رفض النشر ('+res.status+')\n'+t.slice(0,160));return;}
     let jr=null;try{jr=JSON.parse(t);}catch(e){}
-    r.pub=1;if(!jr||jr.img!==false){r.photo='https://bonsaiegy.vercel.app/img/'+slug(r.name)+'.jpg';r.pd='';}
+    r.pub=1;
+    if(jr&&jr.img){r.photo=encodeURI('https://bonsaiegy.vercel.app/'+jr.img);r.pd='';}
+    else if(!jr){r.photo='https://bonsaiegy.vercel.app/img/'+slug(r.name)+'.jpg';r.pd='';}
     await tx('readwrite',x=>x.put(r));await saveSheet(r);render();
-    alert((jr&&jr.img===false?'اتنشر بس الصورة مش اترفعت — افتح الصنف واختار الصورة من المعرض.':'اتنشر على الموقع ✔')+'\n'+t.slice(0,120));
+    alert((jr&&!jr.img?'اتنشر بس الصورة مش اترفعت — افتح الصنف واختار الصورة من المعرض.':'اتنشر على الموقع ✔')+'\n'+t.slice(0,120));
   }catch(err){if(btn)btn.textContent='⬆️';alert('مش عارف أوصل للسيرفر. اتأكد من النت وجرب تاني.');}
 }
 function needCode(msg){code='';localStorage.removeItem(CODEK);const g=$('gate');if(!g)return;g.style.display='flex';const e=$('gerr');if(e)e.textContent=msg||'';setTimeout(()=>{const i=$('gk');if(i)i.focus();},60);}
