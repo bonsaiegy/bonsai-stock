@@ -1,5 +1,6 @@
 const $=id=>document.getElementById(id);
-let rows=[],cat=[],db,type='نبات',st='للبيع',sz='',un='',photo=null,editing=null,area=localStorage.getItem('area')||'';
+let rows=[],cat=[],db,type='نبات',st='للبيع',sz='',un='',dr='',imp='',photo=null,editing=null,area=localStorage.getItem('area')||'';
+const HOOK='https://n8n.3wda.cloud/webhook/bonsai-publish';
 const areas=['المحل والمشتل اللي قدام','المشتل اللي ورا'];if(!areas.includes(area))area=''; // two sources for now; to split shop / front nursery later, add a name to areas
 const open=()=>new Promise((res,rej)=>{const r=indexedDB.open('bonsai-stock',1);r.onupgradeneeded=()=>r.result.createObjectStore('rows',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=rej;});
 const tx=(m,f)=>new Promise((res,rej)=>{const t=db.transaction('rows',m),r=f(t.objectStore('rows'));t.oncomplete=()=>res(r.result);t.onerror=rej;});
@@ -13,7 +14,7 @@ function render(){const T=totals();$('t0').textContent=T.n;$('t1').textContent=f
   $('areas').innerHTML=areas.map(a=>{const t=totals(rows.filter(r=>r.area===a));return `<button data-a="${esc(a)}" class="${a===area?'on':''}">${esc(a)}<small style="display:block;font-size:12px;font-weight:400">${t.q} قطعة · ${fmt(t.c)} ج</small></button>`}).join('');
   $('areas').style.display=area&&!window.__chg?'none':'flex';$('areaBar').style.display=area&&!window.__chg?'flex':'none';if(area){$('areaName').textContent=area;const A=totals(rows.filter(r=>r.area===area));$('areaNote').textContent=`(${area}: ${A.q} قطعة، تكلفة ${fmt(A.c)})`;}else $('areaNote').textContent='';
   const f=$('q').value.trim();const L=rows.filter(r=>!f||r.name.includes(f)||(r.area||'').includes(f)).slice().reverse().slice(0,200);
-  $('list').innerHTML=L.map(r=>`<div class="row" data-e="${r.id}"><div class="im" style="${r.photo?`background-image:url(${r.photo})`:''}"></div><div class="m"><b>${esc(r.name)}</b><small>${esc(r.type)}${SALE(r)?'':' · <span class=warn>'+esc(r.st)+'</span>'}${r.un?' · '+esc(r.un):''}${r.sz?' · '+esc(r.sz):''} · ${esc(r.area||'-')} · ${r.qty} × ${r.cost||'؟'} ← ${r.price||'؟'}${(!r.cost||!r.price)?' <span class=warn>(ناقص سعر)</span>':''}</small></div><div class="v">${fmt(r.qty*r.cost)}<br>${fmt(r.qty*r.price)}<br>🗑</div></div>`).join('')||'<small class="n">لسه مفيش حاجة اتجردت.</small>';
+  $('list').innerHTML=L.map(r=>`<div class="row" data-e="${r.id}"><div class="im" style="${r.photo?`background-image:url(${r.photo})`:''}"></div><div class="m"><b>${esc(r.name)}</b><small>${esc(r.type)}${SALE(r)?'':' · <span class=warn>'+esc(r.st)+'</span>'}${r.un?' · '+esc(r.un):''}${r.sz?' · '+esc(r.sz):''}${r.dr?' · '+(r.dr==='in'?'داخلي':'خارجي'):''}${r.imp?' · '+(r.imp==='imp'?'مستورد':'بلدي'):''} · ${esc(r.area||'-')} · ${r.qty} × ${r.cost||'؟'} ← ${r.price||'؟'}${(!r.cost||!r.price)?' <span class=warn>(ناقص سعر)</span>':''}</small></div><div class="v">${fmt(r.qty*r.cost)}<br>${fmt(r.qty*r.price)}<br><span data-pub="${r.id}" title="انشر على الموقع" style="cursor:pointer">${r.pub?'✅':'⬆️'}</span> 🗑</div></div>`).join('')||'<small class="n">لسه مفيش حاجة اتجردت.</small>';
   summary();guide();}
 function summary(){const T=totals();let h=`<table><tr><th></th><th>قطع</th><th>تكلفة</th><th>بيع</th></tr><tr><td><b>الإجمالي</b></td><td>${fmt(T.q)}</td><td>${fmt(T.c)}</td><td>${fmt(T.p)}</td></tr></table>
   <p style="font-size:16px">لو اتباع كله بسعر البيع هتكسب <b>${fmt(T.p-T.c)} ج</b> ${T.c?`(هامش ${Math.round((T.p-T.c)/Math.max(T.p,1)*100)}٪)`:''}</p>`;
@@ -44,6 +45,10 @@ function setSz(v){sz=v;document.querySelectorAll('#szs button').forEach(b=>b.cla
 $('sts').onclick=e=>{if(e.target.dataset.v){setSt(e.target.dataset.v);render();}};
 $('szs').onclick=e=>{if(e.target.dataset.v){setSz(sz===e.target.dataset.v?'':e.target.dataset.v);}};
 function setType(t){type=t;document.querySelectorAll('#types button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));}
+function setDr(v){dr=v;document.querySelectorAll('#drs button').forEach(b=>b.classList.toggle('on',b.dataset.d===v&&v));}
+function setImp(v){imp=v;document.querySelectorAll('#imps button').forEach(b=>b.classList.toggle('on',b.dataset.i===v&&v));}
+$('drs').onclick=e=>{const d=e.target.dataset.d;if(d){setDr(dr===d?'':d);guide();}};
+$('imps').onclick=e=>{const i=e.target.dataset.i;if(i){setImp(imp===i?'':i);guide();}};
 $('types').onclick=e=>{if(e.target.dataset.t){setType(e.target.dataset.t);guide();}};
 $('areaChg').onclick=()=>{window.__chg=true;render();};
 $('areas').onclick=e=>{if(e.target.closest('[data-a]')){window.__chg=false;area=e.target.closest('[data-a]').dataset.a;e.target.dataset.a;localStorage.setItem('area',area);render();}};
@@ -63,15 +68,16 @@ document.querySelector('.q').onclick=e=>{const k=e.target.dataset.q;if(k){$('qty
 $('ph').onchange=async e=>{const f=e.target.files[0];if(!f)return;const i=new Image();i.src=URL.createObjectURL(f);await i.decode();
   const k=document.createElement('canvas'),s=Math.min(1,640/Math.max(i.width,i.height));k.width=i.width*s;k.height=i.height*s;k.getContext('2d').drawImage(i,0,0,k.width,k.height);
   photo=k.toDataURL('image/jpeg',.7);$('thumb').style.backgroundImage=`url(${photo})`;$('thumb').textContent='';e.target.value='';guide();$('name').focus();};
-function clearForm(){['name','qty','cost','price'].forEach(i=>$(i).value='');setSt('للبيع');setSz('');setUn('');photo=null;editing=null;$('thumb').style.backgroundImage='';$('thumb').textContent='بدون صورة';$('hint').textContent='';}
+function clearForm(){['name','qty','cost','price'].forEach(i=>$(i).value='');setSt('للبيع');setSz('');setUn('');setDr('');setImp('');photo=null;editing=null;$('thumb').style.backgroundImage='';$('thumb').textContent='بدون صورة';$('hint').textContent='';}
 $('save').onclick=async()=>{const name=$('name').value.trim(),qty=num($('qty').value);if(!name||!qty||!area)return;
   const old=editing&&rows.find(r=>r.id===editing);
-  const r={id:old?old.id:Date.now()+Math.random(),ts:old?old.ts:Date.now(),name,type,st,sz,un,qty,cost:num($('cost').value),price:num($('price').value),area,photo:photo||(old&&old.photo)||null};
+  const r={id:old?old.id:Date.now()+Math.random(),ts:old?old.ts:Date.now(),name,type,st,sz,un,qty,cost:num($('cost').value),price:num($('price').value),area,dr,imp,photo:photo||(old&&old.photo)||null};
   await tx('readwrite',s=>s.put(r));if(old)rows[rows.indexOf(old)]=r;else rows.push(r);
   clearForm();render();if($('auto').checked&&!old)$('ph').click();else $('name').focus();};
-document.querySelector('#list').onclick=e=>{const el=e.target.closest('[data-e]');if(!el)return;const r=rows.find(x=>String(x.id)===el.dataset.e);if(!r)return;
+document.querySelector('#list').onclick=async e=>{const el=e.target.closest('[data-e]');if(!el)return;const r=rows.find(x=>String(x.id)===el.dataset.e);if(!r)return;
+  if(e.target.closest('[data-pub]')){await publish(r);return;}
   if(e.target.closest('.v')&&confirm('تمسح السطر ده؟')){tx('readwrite',s=>s.delete(r.id)).then(()=>{rows=rows.filter(x=>x!==r);render();});return;}
-  editing=r.id;area=r.area||area;$('name').value=r.name;$('qty').value=r.qty;$('cost').value=r.cost;$('price').value=r.price;setType(r.type);setSt(r.st||'للبيع');setSz(r.sz||'');setUn(r.un||'');photo=r.photo;
+  editing=r.id;area=r.area||area;$('name').value=r.name;$('qty').value=r.qty;$('cost').value=r.cost;$('price').value=r.price;setType(r.type);setSt(r.st||'للبيع');setSz(r.sz||'');setUn(r.un||'');setDr(r.dr||'');setImp(r.imp||'');photo=r.photo;
   $('thumb').style.backgroundImage=r.photo?`url(${r.photo})`:'';tab('count');render();window.scrollTo(0,0);};
 $('q').oninput=render;
 function tab(s){document.querySelectorAll('.sec').forEach(x=>x.classList.toggle('on',x.id==='s-'+s));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.s===s));window.scrollTo(0,0);}
@@ -86,3 +92,21 @@ $('rest').onchange=async e=>{const a=JSON.parse(await e.target.files[0].text());
   if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
   if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
   setType('نبات');setSt('للبيع');render();window.__ready=true;})();
+
+async function publish(r){
+  if(!r.price){alert('محتاج سعر البيع الأول');return;}
+  if(!r.photo){alert('محتاج صورة للصنف قبل النشر');return;}
+  if(!r.dr){alert('اختار نبات داخلي ولا خارجي الأول');return;}
+  const kind=(r.type==='ورد صناعي')?'artificial':((r.type==='ورد طبيعي'||r.type==='نبات')?'natural':'na');
+  const cat=(r.type==='نبات')?(r.dr==='out'?'نباتات خارجية':'نباتات داخلية'):r.type;
+  const body={items:[{name:r.name,price:r.price,qty:r.qty,cat,desc:r.desc||'',tags:[],kind,photo_base64:String(r.photo||'').replace(/^data:image\/[a-zA-Z+]+;base64,/,''),dir:r.dr||'',imp:r.imp||'',place:r.area||'',cost:r.cost||0,published:true}]};
+  const btn=document.querySelector('[data-pub="'+r.id+'"]');
+  if(btn)btn.textContent='⏳';
+  try{
+    const res=await fetch(HOOK,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+    const t=await res.text();
+    if(!res.ok){if(btn)btn.textContent='⬆️';alert('الموقع رفض النشر ('+res.status+')\n'+t.slice(0,160));return;}
+    r.pub=Date.now();await tx('readwrite',x=>x.put(r));render();
+    alert('اتنشر على الموقع ✔\n'+t.slice(0,120));
+  }catch(err){if(btn)btn.textContent='⬆️';alert('مش عارف أوصل للسيرفر. اتأكد من النت وجرب تاني.');}
+}
