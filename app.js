@@ -136,9 +136,11 @@ async function publish(r){
   const kind=(r.type==='ورد صناعي')?'artificial':((r.type==='ورد طبيعي'||r.type==='نبات')?'natural':'na');
   const cat=(r.type==='نبات')?(r.dr==='out'?'نباتات خارجية':'نباتات داخلية'):r.type;
   let pb=String(r.pd||'').indexOf('data:')===0?String(r.pd):(String(r.photo||'').indexOf('data:')===0?String(r.photo):'');
-  if(!pb&&/^https?:/.test(String(r.photo||''))){try{const rr=await fetch(r.photo);const bl=await rr.blob();pb=await new Promise(res=>{const fr=new FileReader();fr.onload=()=>res(String(fr.result));fr.readAsDataURL(bl);});r.pd=pb;}catch(e){}}
-  if(!pb){alert('الصورة مش على الجهاز ده. افتح الصنف واختار الصورة من المعرض الأول.');return;}
-  const body={items:[{name:r.name,price:r.price,qty:r.qty,cat,desc:r.desc||'',tags:[],kind,photo_base64:String(pb).replace(/^data:image\/[a-zA-Z+]+;base64,/,''),dir:r.dr||'',imp:r.imp||'',place:r.area||'',cost:r.cost||0,published:true}]};
+  const link=/^https?:/.test(String(r.photo||''))?String(r.photo):'';
+  if(!pb&&!link){alert('محتاج صورة للصنف قبل النشر');return;}
+  const it={name:r.name,price:r.price,qty:r.qty,cat,desc:r.desc||'',tags:[],kind,photo_base64:String(pb||'').replace(/^data:image\/[a-zA-Z+]+;base64,/,''),dir:r.dr||'',imp:r.imp||'',place:r.area||'',cost:r.cost||0,published:true};
+  if(!pb&&link)it.photo=link;
+  const body={items:[it]};
   const btn=document.querySelector('[data-pub="'+r.id+'"]');
   if(btn)btn.textContent='⏳';
   try{
@@ -146,8 +148,10 @@ async function publish(r){
     const t=await res.text();
     if(res.status===403||res.status===401){if(btn)btn.textContent='⬆️';needCode('الكود مطلوب عشان تنشر');return;}
     if(!res.ok){if(btn)btn.textContent='⬆️';alert('الموقع رفض النشر ('+res.status+')\n'+t.slice(0,160));return;}
-    r.pub=1;r.photo='https://bonsaiegy.vercel.app/img/'+slug(r.name)+'.jpg';await tx('readwrite',x=>x.put(r));await saveSheet(r);render();
-    alert('اتنشر على الموقع ✔\n'+t.slice(0,120));
+    let jr=null;try{jr=JSON.parse(t);}catch(e){}
+    r.pub=1;if(!jr||jr.img!==false){r.photo='https://bonsaiegy.vercel.app/img/'+slug(r.name)+'.jpg';r.pd='';}
+    await tx('readwrite',x=>x.put(r));await saveSheet(r);render();
+    alert((jr&&jr.img===false?'اتنشر بس الصورة مش اترفعت — افتح الصنف واختار الصورة من المعرض.':'اتنشر على الموقع ✔')+'\n'+t.slice(0,120));
   }catch(err){if(btn)btn.textContent='⬆️';alert('مش عارف أوصل للسيرفر. اتأكد من النت وجرب تاني.');}
 }
 function needCode(msg){code='';localStorage.removeItem(CODEK);const g=$('gate');if(!g)return;g.style.display='flex';const e=$('gerr');if(e)e.textContent=msg||'';setTimeout(()=>{const i=$('gk');if(i)i.focus();},60);}
