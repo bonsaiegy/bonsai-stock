@@ -24,7 +24,7 @@ async function sync(){
   if(!visible.length&&rows.length){syncMsg='الشيت فاضي — البيانات اللي على الجهاز متسابت زي ما هي';return;}
   const out=visible.map(fromSheet);
   out.sort((a,b)=>a.ts-b.ts);
-  await tx('readwrite',s=>{s.clear();out.forEach(r=>s.put(r));});
+  await tx('readwrite',s=>{s.clear();out.forEach(r=>s.put(r));return 1;});
   rows=out;
   syncMsg=pushed?(pushed+' سطر اترفع على الشيت ✔'):'';
 }
