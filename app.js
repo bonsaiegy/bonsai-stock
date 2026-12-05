@@ -98,11 +98,60 @@ $('qty').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$
 $('cost').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('price').focus();}});
 $('price').addEventListener('keydown',e=>{if(e.key==='Enter'&&!$('save').disabled)$('save').click();});
 document.querySelector('.q').onclick=e=>{const k=e.target.dataset.q;if(k){$('qty').value=num($('qty').value)+Number(k);guide();}};
+let photoRaw=null,cleaned=false,cleaning=false;
 $('pg').onchange=$('ph').onchange=async e=>{const f=e.target.files[0];if(!f)return;const i=new Image();i.src=URL.createObjectURL(f);await i.decode();
-  const k=document.createElement('canvas'),s=Math.min(1,640/Math.max(i.width,i.height));k.width=i.width*s;k.height=i.height*s;k.getContext('2d').drawImage(i,0,0,k.width,k.height);
-  photo=k.toDataURL('image/jpeg',.7);$('thumb').style.backgroundImage=`url(${photo})`;$('thumb').textContent='';e.target.value='';guide();$('name').focus();};
-function clearForm(){['name','qty','cost','price'].forEach(i=>$(i).value='');setSt('للبيع');setSz('');setUn('');setDr('');setImp('');photo=null;editing=null;$('thumb').style.backgroundImage='';$('thumb').textContent='بدون صورة';$('hint').textContent='';}
-$('save').onclick=async()=>{const name=$('name').value.trim(),qty=num($('qty').value);if(!name||!qty||!area)return;
+  const k=document.createElement('canvas'),s=Math.min(1,1000/Math.max(i.width,i.height));k.width=Math.round(i.width*s);k.height=Math.round(i.height*s);k.getContext('2d').drawImage(i,0,0,k.width,k.height);
+  photoRaw=k.toDataURL('image/jpeg',.8);photo=photoRaw;cleaned=false;$('rawb').style.display='none';
+  $('thumb').style.backgroundImage=`url(${photo})`;$('thumb').textContent='';e.target.value='';guide();
+  if($('clean')&&$('clean').checked){cleanNow();}else{$('name').focus();}};
+async function cleanNow(){
+  if(!photoRaw)return;cleaning=true;const t=$('thumb');
+  t.style.backgroundImage='';t.textContent='⏳ بنظّف الخلفية…';
+  try{
+    const r=await cleanPhoto(photoRaw);
+    if(r.cov<.05||r.cov>.9){photo=photoRaw;cleaned=false;t.textContent='';t.style.backgroundImage=`url(${photo})`;syncMsg='القص مش واضح، فاتحفظت الصورة الأصلية';}
+    else{photo=r.data;cleaned=true;t.style.backgroundImage=`url(${photo})`;t.textContent='';$('rawb').style.display='inline-block';syncMsg='';}
+  }catch(err){photo=photoRaw;cleaned=false;t.textContent='';t.style.backgroundImage=`url(${photo})`;syncMsg='تنظيف الخلفية مش شغال هنا — اتحفظت الصورة الأصلية';}
+  cleaning=false;$('name').focus();
+}
+$('rawb').onclick=()=>{if(photoRaw){photo=photoRaw;cleaned=false;$('thumb').style.backgroundImage=`url(${photo})`;$('rawb').style.display='none';}};
+let _ort=null,_sess=null;
+function loadOrt(){if(_ort)return _ort;_ort=new Promise((res,rej)=>{if(window.ort){try{ort.env.wasm.wasmPaths=new URL('photo/lib/',location.href).href;ort.env.wasm.numThreads=1;}catch(e){}return res(ort);}const sc=document.createElement('script');sc.src='photo/lib/ort.wasm.min.js';sc.onload=()=>{try{ort.env.wasm.wasmPaths=new URL('photo/lib/',location.href).href;ort.env.wasm.numThreads=1;}catch(e){}res(ort);};sc.onerror=()=>rej(new Error('ort'));document.head.appendChild(sc);});return _ort;}
+async function cutMask(srcCanvas){const o=await loadOrt();if(!_sess)_sess=o.InferenceSession.create('photo/lib/u2netp.onnx',{executionProviders:['wasm']});const m=await _sess;
+  const N=320,k=document.createElement('canvas');k.width=k.height=N;const kg=k.getContext('2d');kg.drawImage(srcCanvas,0,0,N,N);
+  const d=kg.getImageData(0,0,N,N).data,t=new Float32Array(3*N*N);let mx=1;for(let i=0;i<d.length;i+=4)mx=Math.max(mx,d[i],d[i+1],d[i+2]);
+  const mean=[.485,.456,.406],sd=[.229,.224,.225];for(let i=0;i<N*N;i++)for(let ch=0;ch<3;ch++)t[ch*N*N+i]=(d[i*4+ch]/mx-mean[ch])/sd[ch];
+  const out=await m.run({[m.inputNames[0]]:new o.Tensor('float32',t,[1,3,N,N])});const od=out[m.outputNames[0]].data;let lo=1e9,hi=-1e9;for(const v of od){if(v<lo)lo=v;if(v>hi)hi=v;}
+  const mk=document.createElement('canvas');mk.width=mk.height=N;const mg=mk.getContext('2d'),mi=mg.createImageData(N,N);
+  for(let i=0;i<N*N;i++){let a=(od[i]-lo)/(hi-lo);a=Math.min(1,Math.max(0,(a-.15)/.7));mi.data[i*4+3]=a*255;}
+  const lab=new Int32Array(N*N),areas=[0];let nl=0;
+  for(let i=0;i<N*N;i++){if(lab[i]||mi.data[i*4+3]<128)continue;nl++;let a=0;const q=[i];lab[i]=nl;
+    while(q.length){const j=q.pop();a++;const x=j%N,y=(j/N)|0;for(const dd of [[1,0],[-1,0],[0,1],[0,-1]]){const X=x+dd[0],Y=y+dd[1];if(X<0||Y<0||X>=N||Y>=N)continue;const kk=Y*N+X;if(!lab[kk]&&mi.data[kk*4+3]>=128){lab[kk]=nl;q.push(kk);}}}areas.push(a);}
+  const big=Math.max.apply(null,areas);for(let i=0;i<N*N;i++){const L=lab[i];if(!L||areas[L]<big*.12)mi.data[i*4+3]=0;}
+  mg.putImageData(mi,0,0);return mk;}
+async function cleanPhoto(dataUrl){
+  const img=await new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=rej;im.src=dataUrl;});
+  const sc=Math.min(1,1000/Math.max(img.naturalWidth,img.naturalHeight));
+  const W=Math.max(2,Math.round(img.naturalWidth*sc)),H=Math.max(2,Math.round(img.naturalHeight*sc));
+  const src=document.createElement('canvas');src.width=W;src.height=H;src.getContext('2d').drawImage(img,0,0,W,H);
+  const mk=await cutMask(src);
+  const m0=document.createElement('canvas');m0.width=W;m0.height=H;const mg0=m0.getContext('2d');mg0.imageSmoothingQuality='high';mg0.drawImage(mk,0,0,W,H);
+  const id0=mg0.getImageData(0,0,W,H);for(let q=3;q<id0.data.length;q+=4){id0.data[q]=id0.data[q]>110?255:0;}mg0.putImageData(id0,0,0);
+  const mask=document.createElement('canvas');mask.width=W;mask.height=H;const mg=mask.getContext('2d');mg.filter='blur(0.9px)';mg.drawImage(m0,0,0);mg.filter='none';
+  const px=mg.getImageData(0,0,W,H).data;let n=0,x0=W,y0=H,x1=-1,y1=-1;
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){if(px[(y*W+x)*4+3]>100){n++;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;}}
+  const cov=n/(W*H);
+  if(x1<=x0||y1<=y0)return {data:null,cov:0};
+  const cut=document.createElement('canvas');cut.width=W;cut.height=H;const cg=cut.getContext('2d');cg.drawImage(src,0,0);cg.globalCompositeOperation='destination-in';cg.drawImage(mask,0,0);
+  const S=1080,out=document.createElement('canvas');out.width=out.height=S;const g=out.getContext('2d');
+  const grd=g.createRadialGradient(S*.5,S*.38,S*.06,S*.5,S*.5,S*.8);grd.addColorStop(0,'#f8ebd9');grd.addColorStop(1,'#e6cdb0');
+  g.fillStyle=grd;g.fillRect(0,0,S,S);
+  const bw=x1-x0+1,bh=y1-y0+1,f=.82,s=Math.min(S*f/bw,S*f/bh),w=bw*s,h=bh*s,x=(S-w)/2,y=(S-h)/2+S*.02;
+  g.save();g.shadowColor='rgba(90,70,50,.20)';g.shadowBlur=26;g.shadowOffsetY=14;g.drawImage(cut,x0,y0,bw,bh,x,y,w,h);g.restore();
+  return {data:out.toDataURL('image/jpeg',.82),cov};
+}
+function clearForm(){photoRaw=null;cleaned=false;$('rawb').style.display='none';['name','qty','cost','price'].forEach(i=>$(i).value='');setSt('للبيع');setSz('');setUn('');setDr('');setImp('');photo=null;editing=null;$('thumb').style.backgroundImage='';$('thumb').textContent='بدون صورة';$('hint').textContent='';}
+$('save').onclick=async()=>{if(cleaning){alert('استنى لحظة، بنظّف الصورة');return;}const name=$('name').value.trim(),qty=num($('qty').value);if(!name||!qty||!area)return;
   const old=editing&&rows.find(r=>r.id===editing);
   const r={id:old?old.id:Date.now()+Math.random(),ts:old?old.ts:Date.now(),name,type,st,sz,un,qty,cost:num($('cost').value),price:num($('price').value),area,dr,imp,photo:photo||(old&&old.photo)||null};
   await tx('readwrite',s=>s.put(r));if(old)rows[rows.indexOf(old)]=r;else rows.push(r);
