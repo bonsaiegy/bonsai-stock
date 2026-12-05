@@ -1,6 +1,32 @@
 const $=id=>document.getElementById(id);
 let rows=[],cat=[],db,type='نبات',st='للبيع',sz='',un='',dr='',imp='',photo=null,editing=null,area=localStorage.getItem('area')||'';
 const HOOK='https://n8n.3wda.cloud/webhook/bonsai-publish';
+const API='https://n8n.3wda.cloud/webhook/bonsai-stock';
+const APISAVE='https://n8n.3wda.cloud/webhook/bonsai-stock-save';
+const APIDEL='https://n8n.3wda.cloud/webhook/bonsai-stock-delete';
+let syncMsg='';
+const slug=n=>String(n||'').replace(/[^A-Za-z0-9\u0600-\u06FF]+/g,'-').replace(/^-|-$/g,'').slice(0,60);
+const rid=v=>{v=String(v);return /^[0-9]/.test(v)?'r'+v:v;};
+function toSheet(r){return {id:rid(r.id),name:r.name,area:r.area||'',type:r.type||'',kind:r.type==='ورد صناعي'?'صناعي':((r.type==='ورد طبيعي'||r.type==='نبات')?'طبيعي':''),dir:r.dr==='in'?'نبات داخلي':(r.dr==='out'?'نبات خارجي':''),imp:r.imp==='imp'?'مستورد':(r.imp==='local'?'بلدي':''),qty:r.qty||0,cost:r.cost||0,price:r.price||0,photo:/^https?:/.test(String(r.photo||''))?r.photo:'',pub:!!r.pub,status:r.st||'للبيع'};}
+function fromSheet(x){const t=String(x.type||''),k=String(x.kind||'');const type=k==='صناعي'?'ورد صناعي':(/نبات/.test(t)?'نبات':(/ورد|بوكيه/.test(t)?'ورد طبيعي':'غيره'));return {id:rid(x.id),ts:Number(x.ts)||0,name:x.name||'',type,st:x.status||'للبيع',sz:'',un:'',qty:Number(x.qty)||0,cost:Number(x.cost)||0,price:Number(x.price)||0,area:x.area||'',dr:/داخلي/.test(String(x.dir||''))?'in':(/خارجي/.test(String(x.dir||''))?'out':''),imp:/مستورد/.test(String(x.imp||''))?'imp':(/بلدي/.test(String(x.imp||''))?'local':''),photo:/^https?:/.test(String(x.photo||''))?x.photo:null,pub:x.pub==='نعم'?1:0};}
+async function saveSheet(r){try{const res=await fetch(APISAVE,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(toSheet(r))});return res.ok;}catch(e){return false;}}
+async function delSheet(id){try{const res=await fetch(APIDEL,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:rid(id)})});return res.ok;}catch(e){return false;}}
+async function pull(){const res=await fetch(API,{cache:'no-store'});if(!res.ok)throw new Error('bad');return await res.json();}
+async function sync(){
+  let data;
+  try{data=await pull();}catch(e){syncMsg='مش قادر أوصل للسيرفر — الشغل على الموبايل ده بس لحد ما النت يرجع';return;}
+  const have={};(data.rows||[]).forEach(x=>have[rid(x.id)]=1);
+  let pushed=0;
+  for(const r of rows){if(!have[rid(r.id)]&&r.qty>0&&r.area){if(await saveSheet(r))pushed++;}}
+  if(pushed){try{data=await pull();}catch(e){}}
+  const visible=(data.rows||[]).filter(x=>(Number(x.qty)>0)||x.area);
+  if(!visible.length&&rows.length){syncMsg='الشيت فاضي — البيانات اللي على الجهاز متسابت زي ما هي';return;}
+  const out=visible.map(fromSheet);
+  out.sort((a,b)=>a.ts-b.ts);
+  await tx('readwrite',s=>{s.clear();out.forEach(r=>s.put(r));});
+  rows=out;
+  syncMsg=pushed?(pushed+' سطر اترفع على الشيت ✔'):'';
+}
 const areas=['المحل والمشتل اللي قدام','المشتل اللي ورا'];if(!areas.includes(area))area=''; // two sources for now; to split shop / front nursery later, add a name to areas
 const open=()=>new Promise((res,rej)=>{const r=indexedDB.open('bonsai-stock',1);r.onupgradeneeded=()=>r.result.createObjectStore('rows',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=rej;});
 const tx=(m,f)=>new Promise((res,rej)=>{const t=db.transaction('rows',m),r=f(t.objectStore('rows'));t.oncomplete=()=>res(r.result);t.onerror=rej;});
@@ -9,7 +35,7 @@ const fmt=n=>Math.round(n).toLocaleString('en-US');
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const SALE=r=>(r.st||'للبيع')==='للبيع';
 function totals(list=rows){let q=0,c=0,p=0;list.filter(SALE).forEach(r=>{q+=r.qty;c+=r.qty*r.cost;p+=r.qty*r.price;});return{q,c,p,n:new Set(list.map(r=>r.name)).size};}
-function render(){const T=totals();$('t0').textContent=T.n;$('t1').textContent=fmt(T.q);$('t2').textContent=fmt(T.c);$('t3').textContent=fmt(T.p);const NS=rows.filter(r=>!SALE(r)).reduce((a,r)=>a+r.qty,0);$('ns').textContent=NS?`+ ${fmt(NS)} قطعة مش للبيع لسه (أمهات / بتكبر) مش داخلة في الأرقام`:'';
+function render(){const T=totals(sumFilter());$('t0').textContent=T.n;$('t1').textContent=fmt(T.q);$('t2').textContent=fmt(T.c);$('t3').textContent=fmt(T.p);const NS=rows.filter(r=>!SALE(r)).reduce((a,r)=>a+r.qty,0);const flt=[fPlace?'مكان: '+fPlace:'',fType?'نوع: '+fType:'',fDr?(fDr==='in'?'داخلي':'خارجي'):'',fImp?(fImp==='imp'?'مستورد':'بلدي'):''].filter(Boolean).join(' · ');$('ns').textContent=[NS?`+ ${fmt(NS)} قطعة مش للبيع لسه (أمهات / بتكبر) مش داخلة في الأرقام`:'',flt?'الأرقام فوق على الفلتر: '+flt:'',syncMsg].filter(Boolean).join(' · ');
   const names=[...new Set([...cat.map(c=>c.n),...rows.map(r=>r.name)])];$('names').innerHTML=names.map(n=>`<option value="${esc(n)}">`).join('');
   $('areas').innerHTML=areas.map(a=>{const t=totals(rows.filter(r=>r.area===a));return `<button data-a="${esc(a)}" class="${a===area?'on':''}">${esc(a)}<small style="display:block;font-size:12px;font-weight:400">${t.q} قطعة · ${fmt(t.c)} ج</small></button>`}).join('');
   $('areas').style.display=area&&!window.__chg?'none':'flex';$('areaBar').style.display=area&&!window.__chg?'flex':'none';if(area){$('areaName').textContent=area;const A=totals(rows.filter(r=>r.area===area));$('areaNote').textContent=`(${area}: ${A.q} قطعة، تكلفة ${fmt(A.c)})`;}else $('areaNote').textContent='';
@@ -77,10 +103,10 @@ $('save').onclick=async()=>{const name=$('name').value.trim(),qty=num($('qty').v
   const old=editing&&rows.find(r=>r.id===editing);
   const r={id:old?old.id:Date.now()+Math.random(),ts:old?old.ts:Date.now(),name,type,st,sz,un,qty,cost:num($('cost').value),price:num($('price').value),area,dr,imp,photo:photo||(old&&old.photo)||null};
   await tx('readwrite',s=>s.put(r));if(old)rows[rows.indexOf(old)]=r;else rows.push(r);
-  clearForm();render();if($('auto').checked&&!old)$('ph').click();else $('name').focus();};
+  clearForm();const ok=await saveSheet(r);syncMsg=ok?'':'⚠️ السطر اتحفظ على الموبايل ده بس، مش على الشيت';render();if($('auto').checked&&!old)$('ph').click();else $('name').focus();};
 document.querySelector('#list').onclick=async e=>{const el=e.target.closest('[data-e]');if(!el)return;const r=rows.find(x=>String(x.id)===el.dataset.e);if(!r)return;
   if(e.target.closest('[data-pub]')){await publish(r);return;}
-  if(e.target.closest('.v')&&confirm('تمسح السطر ده؟')){tx('readwrite',s=>s.delete(r.id)).then(()=>{rows=rows.filter(x=>x!==r);render();});return;}
+  if(e.target.closest('.v')&&confirm('تمسح السطر ده؟')){tx('readwrite',s=>s.delete(r.id)).then(()=>{rows=rows.filter(x=>x!==r);render();});delSheet(r.id);return;}
   editing=r.id;area=r.area||area;$('name').value=r.name;$('qty').value=r.qty;$('cost').value=r.cost;$('price').value=r.price;setType(r.type);setSt(r.st||'للبيع');setSz(r.sz||'');setUn(r.un||'');setDr(r.dr||'');setImp(r.imp||'');photo=r.photo;
   $('thumb').style.backgroundImage=r.photo?`url(${r.photo})`:'';tab('count');render();window.scrollTo(0,0);};
 $('q').oninput=render;
@@ -95,7 +121,8 @@ $('rest').onchange=async e=>{const a=JSON.parse(await e.target.files[0].text());
   try{cat=await (await fetch('catalog.json')).json();}catch(e){}
   if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
   if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
-  setType('نبات');setSt('للبيع');render();window.__ready=true;})();
+  setType('نبات');setSt('للبيع');render();
+  await sync();render();window.__ready=true;})();
 
 async function publish(r){
   if(!r.price){alert('محتاج سعر البيع الأول');return;}
@@ -110,7 +137,7 @@ async function publish(r){
     const res=await fetch(HOOK,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
     const t=await res.text();
     if(!res.ok){if(btn)btn.textContent='⬆️';alert('الموقع رفض النشر ('+res.status+')\n'+t.slice(0,160));return;}
-    r.pub=Date.now();await tx('readwrite',x=>x.put(r));render();
+    r.pub=1;r.photo='https://bonsaiegy.vercel.app/img/'+slug(r.name)+'.jpg';await tx('readwrite',x=>x.put(r));await saveSheet(r);render();
     alert('اتنشر على الموقع ✔\n'+t.slice(0,120));
   }catch(err){if(btn)btn.textContent='⬆️';alert('مش عارف أوصل للسيرفر. اتأكد من النت وجرب تاني.');}
 }
