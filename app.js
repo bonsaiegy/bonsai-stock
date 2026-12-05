@@ -133,7 +133,10 @@ async function publish(r){
   if(!r.dr){alert('اختار نبات داخلي ولا خارجي الأول');return;}
   const kind=(r.type==='ورد صناعي')?'artificial':((r.type==='ورد طبيعي'||r.type==='نبات')?'natural':'na');
   const cat=(r.type==='نبات')?(r.dr==='out'?'نباتات خارجية':'نباتات داخلية'):r.type;
-  const body={items:[{name:r.name,price:r.price,qty:r.qty,cat,desc:r.desc||'',tags:[],kind,photo_base64:String(r.photo||'').replace(/^data:image\/[a-zA-Z+]+;base64,/,''),dir:r.dr||'',imp:r.imp||'',place:r.area||'',cost:r.cost||0,published:true}]};
+  let pb=String(r.pd||'').indexOf('data:')===0?String(r.pd):(String(r.photo||'').indexOf('data:')===0?String(r.photo):'');
+  if(!pb&&/^https?:/.test(String(r.photo||''))){try{const rr=await fetch(r.photo);const bl=await rr.blob();pb=await new Promise(res=>{const fr=new FileReader();fr.onload=()=>res(String(fr.result));fr.readAsDataURL(bl);});r.pd=pb;}catch(e){}}
+  if(!pb){alert('الصورة مش على الجهاز ده. افتح الصنف واختار الصورة من المعرض الأول.');return;}
+  const body={items:[{name:r.name,price:r.price,qty:r.qty,cat,desc:r.desc||'',tags:[],kind,photo_base64:String(pb).replace(/^data:image\/[a-zA-Z+]+;base64,/,''),dir:r.dr||'',imp:r.imp||'',place:r.area||'',cost:r.cost||0,published:true}]};
   const btn=document.querySelector('[data-pub="'+r.id+'"]');
   if(btn)btn.textContent='⏳';
   try{
